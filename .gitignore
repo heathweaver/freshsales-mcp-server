@@ -54,3 +54,4 @@ coverage/
 # Cloudflare tunnel files (contain sensitive credentials)
 .cloudflared/
 .cloudflare/
+.claude/settings.local.json
