@@ -19,7 +19,7 @@ const state = {
 };
 
 function resolveRemoteBaseUrl() {
-  return process.env.TEST_BASE_URL || 'https://freshsales.ssc.one';
+  return process.env.TEST_BASE_URL || 'https://freshsales.ssc.pm';
 }
 
 async function waitForHealth(url) {

@@ -1,7 +1,7 @@
 /**
  * Integration Test Suite
  *
- * Tests the actual running server at https://freshsales.ssc.one
+ * Tests the actual running server at https://freshsales.ssc.pm
  */
 
 import 'dotenv/config';
@@ -9,7 +9,7 @@ import { test, before, after } from 'node:test';
 import assert from 'node:assert';
 import { acquireTestServer, releaseTestServer } from '../helpers/test-server.js';
 
-const DEFAULT_BASE_URL = 'https://freshsales.ssc.one';
+const DEFAULT_BASE_URL = 'https://freshsales.ssc.pm';
 let baseUrl = process.env.TEST_BASE_URL || DEFAULT_BASE_URL;
 let serverInfo;
 let skipSuite = false;

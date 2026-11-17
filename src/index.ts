@@ -8,8 +8,8 @@ import { isInitializeRequest } from '@modelcontextprotocol/sdk/types.js';
 import type { OAuthServerProvider, AuthorizationParams } from '@modelcontextprotocol/sdk/server/auth/provider.js';
 import type { OAuthRegisteredClientsStore } from '@modelcontextprotocol/sdk/server/auth/clients.js';
 import type { AuthInfo } from '@modelcontextprotocol/sdk/server/auth/types.js';
-import { mcpAuthRouter } from '@modelcontextprotocol/sdk/server/auth/router.js';
 import { requireBearerAuth } from '@modelcontextprotocol/sdk/server/auth/middleware/bearerAuth.js';
+import { createRemoteJWKSet, jwtVerify } from 'jose';
 import type { OAuthClientInformationFull, OAuthTokens, OAuthTokenRevocationRequest } from '@modelcontextprotocol/sdk/shared/auth.js';
 import express, { type Response } from 'express';
 import cors from 'cors';
@@ -279,6 +279,9 @@ const allowedTokens = new Set(
     .filter(Boolean)
 );
 
+const OAUTH_ISSUER = process.env.OAUTH_ISSUER_URL ?? 'https://oauth.ssc.pm';
+const JWKS = createRemoteJWKSet(new URL(`${OAUTH_ISSUER}/.well-known/jwks.json`));
+
 // ---------------------------------------------------------------------------
 // OAuthServerProvider implementation using the MCP SDK
 // ---------------------------------------------------------------------------
@@ -431,7 +434,7 @@ class FreshsalesOAuthProvider implements OAuthServerProvider {
   }
 
   async verifyAccessToken(token: string): Promise<AuthInfo> {
-    // Check pre-shared tokens first (never expire)
+    // Pre-shared token bypass
     if (allowedTokens.has(token)) {
       return {
         token,
@@ -441,22 +444,18 @@ class FreshsalesOAuthProvider implements OAuthServerProvider {
       };
     }
 
-    const record = state.tokens[token];
-    if (!record) {
-      throw new Error('Invalid token');
+    // Verify JWT from central OAuth server
+    try {
+      const { payload } = await jwtVerify(token, JWKS, { issuer: OAUTH_ISSUER });
+      return {
+        token,
+        clientId: (payload['client_id'] as string) ?? payload.sub ?? 'unknown',
+        scopes: ((payload['scope'] as string) ?? '').split(' ').filter(Boolean),
+        expiresAt: payload.exp ?? Math.floor(Date.now() / 1000) + 3600,
+      };
+    } catch {
+      throw new Error('Invalid or expired token');
     }
-    if (record.expiresAt < Math.floor(Date.now() / 1000)) {
-      delete state.tokens[token];
-      saveState();
-      throw new Error('Token expired');
-    }
-
-    return {
-      token,
-      clientId: record.clientId,
-      scopes: record.scopes,
-      expiresAt: record.expiresAt,
-    };
   }
 
   async revokeToken(
@@ -1985,16 +1984,17 @@ class FreshsalesMCPServer {
 
     // Health check (public)
     this.app.get('/health', (_req, res) => {
-      res.json({ status: 'ok', server: 'freshsales-mcp-server-http', version: '0.1.0' });
+      res.json({ status: 'ok', server: 'freshsales-mcp-server-http', version: '0.1.2' });
     });
 
-    // SDK-provided OAuth routes: /.well-known/*, /authorize, /token, /register, /revoke
-    const issuerUrl = new URL(process.env.ISSUER_URL || 'https://freshsales.ssc.one');
-    this.app.use(mcpAuthRouter({
-      provider: oauthProvider,
-      issuerUrl,
-      scopesSupported: SCOPES.slice(),
-    }));
+    // Delegate OAuth discovery to central OAuth server
+    this.app.get('/.well-known/oauth-authorization-server', (_req, res) => {
+      res.redirect(301, `${OAUTH_ISSUER}/.well-known/oauth-authorization-server`);
+    });
+    this.app.get('/.well-known/oauth-protected-resource', (req, res) => {
+      const base = `${req.protocol}://${req.headers.host}`;
+      res.json({ resource: base, authorization_servers: [OAUTH_ISSUER] });
+    });
 
     // Bearer auth middleware for the MCP endpoint
     const bearerAuth = requireBearerAuth({ verifier: oauthProvider });
