@@ -187,6 +187,7 @@ test('MCP tools/list includes Freshsales tools (authorized)', async (t) => {
   assert.ok(toolNames.includes('freshsales_search'), 'Should include freshsales_search');
   assert.ok(toolNames.includes('freshsales_lookup'), 'Should include freshsales_lookup');
   assert.ok(toolNames.includes('freshsales_create_note'), 'Should include freshsales_create_note');
+  assert.ok(toolNames.includes('freshsales_list_contact_notes'), 'Should include freshsales_list_contact_notes');
   assert.ok(toolNames.every(name => name.startsWith('freshsales_')), 'All tool names should be freshsales_* prefixed');
 
   console.log(`✅ Found ${toolNames.length} Freshsales tools`);

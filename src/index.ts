@@ -1557,7 +1557,40 @@ class FreshsalesMCPServer {
     // -----------------------------------------------------------------------
     // NOTES
     // -----------------------------------------------------------------------
+    // Freshsales has no "list notes" endpoint; notes are side-loaded on the
+    // parent record via ?include=notes (top-level `notes` array, linked by
+    // `<entity>.note_ids`). The activities timeline does not carry note bodies.
+    const listNotesTool = (name: string, label: string, resource: string, key: string): ToolConfig =>
+      this.createTool({
+        name,
+        description: `List the saved notes (full text, author, timestamps) on a ${label}.`,
+        inputSchema: {
+          type: 'object',
+          required: ['id'],
+          additionalProperties: false,
+          properties: {
+            id: idSchema(`${label} ID.`),
+          },
+        },
+        method: 'GET',
+        path: args => `/${resource}/${ensureId(args.id, 'id')}`,
+        buildQuery: () => ({ include: 'notes' }),
+        transform: payload => {
+          const all: any[] = Array.isArray(payload?.notes) ? payload.notes : [];
+          const ids: unknown[] | undefined = payload?.[key]?.note_ids;
+          const notes = Array.isArray(ids) && ids.length > 0
+            ? all.filter(n => ids.some(id => String(id) === String(n?.id)))
+            : all;
+          notes.sort((a, b) => String(b?.created_at ?? '').localeCompare(String(a?.created_at ?? '')));
+          return { success: true, count: notes.length, notes };
+        },
+      });
+
     const noteTools: ToolConfig[] = [
+      listNotesTool('freshsales_list_contact_notes', 'contact', 'contacts', 'contact'),
+      listNotesTool('freshsales_list_account_notes', 'sales account', 'sales_accounts', 'sales_account'),
+      listNotesTool('freshsales_list_deal_notes', 'deal', 'deals', 'deal'),
+
       this.createTool({
         name: 'freshsales_create_note',
         description: 'Create a note on a contact, sales account, or deal.',
