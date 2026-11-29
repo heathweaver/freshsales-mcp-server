@@ -1557,39 +1557,31 @@ class FreshsalesMCPServer {
     // -----------------------------------------------------------------------
     // NOTES
     // -----------------------------------------------------------------------
-    // Freshsales has no "list notes" endpoint; notes are side-loaded on the
-    // parent record via ?include=notes (top-level `notes` array, linked by
-    // `<entity>.note_ids`). The activities timeline does not carry note bodies.
-    const listNotesTool = (name: string, label: string, resource: string, key: string): ToolConfig =>
+    const noteTools: ToolConfig[] = [
+      // Freshsales has no endpoint that lists notes, and the activities
+      // timeline omits note bodies. View a Contact side-loads them via
+      // ?include=notes (id, description, creater_id). Accounts and deals do
+      // not document a notes include, so only contacts are covered.
       this.createTool({
-        name,
-        description: `List the saved notes (full text, author, timestamps) on a ${label}.`,
+        name: 'freshsales_list_contact_notes',
+        description: 'List the saved notes (id, full description, creator, timestamps) on a contact, newest first.',
         inputSchema: {
           type: 'object',
-          required: ['id'],
+          required: ['contact_id'],
           additionalProperties: false,
           properties: {
-            id: idSchema(`${label} ID.`),
+            contact_id: idSchema('Contact ID.'),
           },
         },
         method: 'GET',
-        path: args => `/${resource}/${ensureId(args.id, 'id')}`,
+        path: args => `/contacts/${ensureId(args.contact_id, 'contact_id')}`,
         buildQuery: () => ({ include: 'notes' }),
         transform: payload => {
-          const all: any[] = Array.isArray(payload?.notes) ? payload.notes : [];
-          const ids: unknown[] | undefined = payload?.[key]?.note_ids;
-          const notes = Array.isArray(ids) && ids.length > 0
-            ? all.filter(n => ids.some(id => String(id) === String(n?.id)))
-            : all;
+          const notes: any[] = Array.isArray(payload?.notes) ? [...payload.notes] : [];
           notes.sort((a, b) => String(b?.created_at ?? '').localeCompare(String(a?.created_at ?? '')));
           return { success: true, count: notes.length, notes };
         },
-      });
-
-    const noteTools: ToolConfig[] = [
-      listNotesTool('freshsales_list_contact_notes', 'contact', 'contacts', 'contact'),
-      listNotesTool('freshsales_list_account_notes', 'sales account', 'sales_accounts', 'sales_account'),
-      listNotesTool('freshsales_list_deal_notes', 'deal', 'deals', 'deal'),
+      }),
 
       this.createTool({
         name: 'freshsales_create_note',

@@ -77,7 +77,7 @@ npm start
 
 ### Notes (3 tools)
 
-`freshsales_list_contact_notes`, `freshsales_list_account_notes`, `freshsales_list_deal_notes`, `freshsales_create_note`, `freshsales_update_note`, `freshsales_delete_note`
+`freshsales_list_contact_notes`, `freshsales_create_note`, `freshsales_update_note`, `freshsales_delete_note`
 
 ### Sales Activities (5 tools)
 
