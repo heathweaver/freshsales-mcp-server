@@ -1558,6 +1558,31 @@ class FreshsalesMCPServer {
     // NOTES
     // -----------------------------------------------------------------------
     const noteTools: ToolConfig[] = [
+      // Freshsales has no endpoint that lists notes, and the activities
+      // timeline omits note bodies. View a Contact side-loads them via
+      // ?include=notes (id, description, creater_id). Accounts and deals do
+      // not document a notes include, so only contacts are covered.
+      this.createTool({
+        name: 'freshsales_list_contact_notes',
+        description: 'List the saved notes (id, full description, creator, timestamps) on a contact, newest first.',
+        inputSchema: {
+          type: 'object',
+          required: ['contact_id'],
+          additionalProperties: false,
+          properties: {
+            contact_id: idSchema('Contact ID.'),
+          },
+        },
+        method: 'GET',
+        path: args => `/contacts/${ensureId(args.contact_id, 'contact_id')}`,
+        buildQuery: () => ({ include: 'notes' }),
+        transform: payload => {
+          const notes: any[] = Array.isArray(payload?.notes) ? [...payload.notes] : [];
+          notes.sort((a, b) => String(b?.created_at ?? '').localeCompare(String(a?.created_at ?? '')));
+          return { success: true, count: notes.length, notes };
+        },
+      }),
+
       this.createTool({
         name: 'freshsales_create_note',
         description: 'Create a note on a contact, sales account, or deal.',
